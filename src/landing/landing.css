@@ -19,8 +19,9 @@
 .lp-nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
 .lp-nav .brand { font-size: 20px; font-weight: 700; color: var(--accent); letter-spacing: -.3px; }
 .lp-nav .links { display: flex; gap: 26px; align-items: center; }
-.lp-nav .links a { color: var(--muted); text-decoration: none; font-size: 14px; }
-.lp-nav .links a:hover { color: var(--ink); }
+.lp-nav .links a:not(.lp-btn) { color: var(--muted); text-decoration: none; font-size: 14px; }
+.lp-nav .links a:not(.lp-btn):hover { color: var(--ink); }
+.lp-nav .links a.lp-btn.primary { color: #fff; }
 .lp-btn { display: inline-block; border: none; cursor: pointer; font-family: inherit; font-size: 15px; padding: 13px 26px; border-radius: 40px; text-decoration: none; text-align: center; transition: transform .05s, opacity .2s, background .2s; }
 .lp-btn:active { transform: translateY(1px); }
 .lp-btn.primary { background: var(--accent); color: #fff; }
