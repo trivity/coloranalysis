@@ -49,12 +49,13 @@ function devApi() {
   return {
     name: "dev-api",
     configureServer(server) {
-      // Color-analysis endpoint
+      // Color-analysis endpoint (single result, or second-opinion)
       server.middlewares.use("/api/analyze", async (req, res) => {
         if (req.method !== "POST") return sendJson(res, 405, { error: "Method not allowed." });
         try {
-          const { runAnalysis } = await server.ssrLoadModule("/src/lib/analyzeCore.js");
-          const out = await runAnalysis(await readJson(req));
+          const { runAnalysis, runSecondOpinion } = await server.ssrLoadModule("/src/lib/analyzeCore.js");
+          const body = await readJson(req);
+          const out = body?.mode === "second-opinion" ? await runSecondOpinion(body) : await runAnalysis(body);
           sendJson(res, 200, out);
         } catch (err) {
           const status = err?.status || 500;
@@ -62,6 +63,24 @@ function devApi() {
             status >= 500 ? "The analysis service hit an error. Please try again in a moment." : err.message;
           if (status >= 500) console.error("dev analyze error:", err);
           sendJson(res, status, { error: message });
+        }
+      });
+
+      // Streaming analysis (SSE)
+      server.middlewares.use("/api/analyze-stream", async (req, res) => {
+        if (req.method !== "POST") return sendJson(res, 405, { error: "Method not allowed." });
+        res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+        res.setHeader("Cache-Control", "no-cache, no-transform");
+        const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        try {
+          const { runAnalysisStream } = await server.ssrLoadModule("/src/lib/analyzeCore.js");
+          const body = await readJson(req);
+          const out = await runAnalysisStream(body, (delta) => send("delta", { text: delta }));
+          send("result", out);
+        } catch (err) {
+          send("error", { error: err.message || "Analysis failed.", status: err.status || 500 });
+        } finally {
+          res.end();
         }
       });
 
@@ -108,6 +127,31 @@ function devApi() {
           sendJson(res, out.status, out.json, out.setCookies);
         } catch (err) {
           console.error("dev admin error:", err);
+          sendJson(res, 500, { error: "Server error." });
+        }
+      });
+
+      // Customer app API (accounts + analyses) under /api/app/*
+      server.middlewares.use("/api/app", async (req, res) => {
+        try {
+          const { handleApp } = await server.ssrLoadModule("/src/server/appApi.js");
+          const { parseCookies } = await server.ssrLoadModule("/src/server/auth.js");
+          const url = new URL(req.url, "http://localhost");
+          const segments = url.pathname.replace(/^\/+/, "").split("/").filter(Boolean);
+          const ctx = {
+            method: req.method,
+            path: segments,
+            query: Object.fromEntries(url.searchParams.entries()),
+            body: await readJson(req),
+            cookies: parseCookies(req.headers.cookie),
+            ip: (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket?.remoteAddress || null,
+            userAgent: req.headers["user-agent"] || null,
+            secure: false,
+          };
+          const out = await handleApp(ctx);
+          sendJson(res, out.status, out.json, out.setCookies);
+        } catch (err) {
+          console.error("dev app error:", err);
           sendJson(res, 500, { error: "Server error." });
         }
       });

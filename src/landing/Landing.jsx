@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { PALETTES, PALETTE_COLORS } from "../data/palettes.js";
+import { useT, LANGUAGES } from "../lib/i18n.jsx";
 import "./landing.css";
 
 const STEPS = [
@@ -23,6 +24,7 @@ const PALETTE_NAMES = Object.keys(PALETTES);
 export default function Landing() {
   const [buying, setBuying] = useState(false);
   const [buyNote, setBuyNote] = useState("");
+  const { t, lang, setLang } = useT();
 
   const buy = async () => {
     setBuyNote("");
@@ -52,27 +54,35 @@ export default function Landing() {
         <nav className="lp-nav">
           <div className="brand">22 Palettes</div>
           <div className="links">
-            <a href="#how">How it works</a>
-            <a href="#palettes">Palettes</a>
-            <a href="#pricing">Pricing</a>
-            <Link className="lp-btn primary" to="/scan">Start analysis</Link>
+            <a href="#how">{t("nav.how")}</a>
+            <a href="#palettes">{t("nav.palettes")}</a>
+            <a href="#pricing">{t("nav.pricing")}</a>
+            <Link to="/account">{t("nav.account")}</Link>
+            <select
+              aria-label="Language"
+              value={lang}
+              onChange={(e) => setLang(e.target.value)}
+              style={{ border: "1px solid var(--border)", borderRadius: 20, padding: "6px 10px", background: "var(--card)", color: "var(--ink)", font: "inherit", fontSize: 13 }}
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>{l.label}</option>
+              ))}
+            </select>
+            <Link className="lp-btn primary" to="/scan">{t("nav.start")}</Link>
           </div>
         </nav>
       </div>
 
       <header className="lp-hero">
         <div className="wrap">
-          <div className="eyebrow">AI Personal Color Analysis</div>
-          <h1>Discover the colors that <span className="em">make you glow</span></h1>
-          <p className="sub">
-            Upload a few photos and our AI reads your undertone and overtone to place you in one of
-            the 22 seasonal palettes — complete with makeup, metals, and hair color made for you.
-          </p>
+          <div className="eyebrow">{t("hero.eyebrow")}</div>
+          <h1>{t("hero.title")} <span className="em">{t("hero.title.em")}</span></h1>
+          <p className="sub">{t("hero.sub")}</p>
           <div className="cta">
-            <Link className="lp-btn primary big" to="/scan">Analyze my colors</Link>
-            <a className="lp-btn ghost big" href="#pricing">See the package</a>
+            <Link className="lp-btn primary big" to="/scan">{t("hero.cta")}</Link>
+            <a className="lp-btn ghost big" href="#pricing">{t("hero.cta2")}</a>
           </div>
-          <div className="note">Private · Photos never stored · Results in seconds</div>
+          <div className="note">{t("hero.note")}</div>
           <div className="lp-strip">
             {PALETTE_NAMES.slice(0, 12).map((n) => (
               <span key={n} style={{ background: PALETTE_COLORS[n] }} />
@@ -83,8 +93,8 @@ export default function Landing() {
 
       <section className="lp-section alt" id="how">
         <div className="wrap">
-          <h2>How it works</h2>
-          <p className="lead">Three simple steps between you and your palette.</p>
+          <h2>{t("how.title")}</h2>
+          <p className="lead">{t("how.lead")}</p>
           <div className="steps">
             {STEPS.map((s) => (
               <div className="step" key={s.n}>
@@ -130,8 +140,8 @@ export default function Landing() {
 
       <section className="lp-section" id="pricing">
         <div className="wrap">
-          <h2>One simple package</h2>
-          <p className="lead">Everything you need to dress, shop, and glow with confidence.</p>
+          <h2>{t("price.title")}</h2>
+          <p className="lead">{t("price.lead")}</p>
           <div className="pricing">
             <div className="price-card">
               <div className="pkg">Complete Color Analysis</div>
@@ -146,11 +156,11 @@ export default function Landing() {
                 <li>Colors to avoid</li>
               </ul>
               <button className="lp-btn primary big" onClick={buy} disabled={buying}>
-                {buying ? "Starting checkout…" : "Get my analysis — $9.99"}
+                {buying ? "…" : t("price.cta")}
               </button>
-              <div className="buy-note">{buyNote || "Secure checkout via Stripe"}</div>
+              <div className="buy-note">{buyNote || t("price.secure")}</div>
               <div style={{ marginTop: 14 }}>
-                <Link to="/scan" style={{ color: "#d8c9b3", fontSize: 13 }}>or try the analyzer →</Link>
+                <Link to="/scan" style={{ color: "#d8c9b3", fontSize: 13 }}>{t("price.try")}</Link>
               </div>
             </div>
           </div>

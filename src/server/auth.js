@@ -8,6 +8,7 @@ import { getDb } from "./db/client.js";
 import { users, sessions, adminRoles } from "./db/schema.js";
 
 export const SESSION_COOKIE = "admin_session";
+export const CUSTOMER_COOKIE = "customer_session";
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days (hard cap)
 
 export async function hashPassword(plain) {
@@ -77,27 +78,32 @@ export async function revokeAllUserSessions(userId) {
     .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
 }
 
+// Resolve a customer session (any active, non-deleted user; no admin role needed).
+export async function resolveCustomerSession(token) {
+  if (!token) return null;
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(sessions)
+    .where(and(eq(sessions.tokenHash, sha256(token)), isNull(sessions.revokedAt), gt(sessions.expiresAt, new Date())))
+    .limit(1);
+  const session = rows[0];
+  if (!session) return null;
+  const userRows = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
+  const user = userRows[0];
+  if (!user || user.deletedAt || user.status === "suspended") return null;
+  return { user, session };
+}
+
 // ─── Cookie helpers ───
-export function buildSessionCookie(token, { expiresAt, secure }) {
-  const parts = [
-    `${SESSION_COOKIE}=${token}`,
-    "HttpOnly",
-    "Path=/",
-    "SameSite=Lax",
-    `Expires=${expiresAt.toUTCString()}`,
-  ];
+export function buildSessionCookie(token, { expiresAt, secure, name = SESSION_COOKIE }) {
+  const parts = [`${name}=${token}`, "HttpOnly", "Path=/", "SameSite=Lax", `Expires=${expiresAt.toUTCString()}`];
   if (secure) parts.push("Secure");
   return parts.join("; ");
 }
 
-export function buildClearCookie({ secure } = {}) {
-  const parts = [
-    `${SESSION_COOKIE}=`,
-    "HttpOnly",
-    "Path=/",
-    "SameSite=Lax",
-    "Expires=Thu, 01 Jan 1970 00:00:00 GMT",
-  ];
+export function buildClearCookie({ secure, name = SESSION_COOKIE } = {}) {
+  const parts = [`${name}=`, "HttpOnly", "Path=/", "SameSite=Lax", "Expires=Thu, 01 Jan 1970 00:00:00 GMT"];
   if (secure) parts.push("Secure");
   return parts.join("; ");
 }

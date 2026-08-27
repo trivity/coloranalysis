@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import Wizard from "./components/Wizard.jsx";
 import Result from "./components/Result.jsx";
-import { analyzePhotos } from "./lib/apiClient.js";
+import { analyzePhotos, analyzePhotosStream, secondOpinion } from "./lib/apiClient.js";
+import { useT } from "./lib/i18n.jsx";
+import AccountBar from "./components/AccountBar.jsx";
 import "./styles.css";
 
 export default function App() {
@@ -9,8 +12,12 @@ export default function App() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [purchased, setPurchased] = useState(false);
+  const [reasoning, setReasoning] = useState("");
+  const [images, setImages] = useState([]);
+  const [photoUrl, setPhotoUrl] = useState("");
+  const [secondBusy, setSecondBusy] = useState(false);
+  const { t } = useT();
 
-  // Redeem a completed Stripe checkout when returning via ?purchase=<session_id>.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const sessionId = params.get("purchase");
@@ -31,34 +38,61 @@ export default function App() {
     })();
   }, []);
 
-  const runAnalysis = async (images) => {
+  const runAnalysis = async (imgs) => {
     setPhase("loading");
     setError("");
+    setReasoning("");
+    setImages(imgs);
+    setPhotoUrl(imgs[0]?.previewUrl || "");
     try {
-      const out = await analyzePhotos(images);
+      const out = await analyzePhotosStream(imgs, (chunk) => setReasoning((p) => p + chunk));
       setData(out);
       setPhase("result");
-    } catch (e) {
-      setError(e.message || "Something went wrong. Please try again.");
-      setPhase("error");
+    } catch {
+      // Fall back to the non-streaming endpoint.
+      try {
+        const out = await analyzePhotos(imgs);
+        setData(out);
+        setPhase("result");
+      } catch (e2) {
+        setError(e2.message || "Something went wrong. Please try again.");
+        setPhase("error");
+      }
+    }
+  };
+
+  const getSecondOpinion = async () => {
+    if (!images.length) return;
+    setSecondBusy(true);
+    try {
+      const r = await secondOpinion(images);
+      setData((prev) => ({ ...prev, secondOpinions: r.opinions || [] }));
+    } catch {
+      /* silent */
+    } finally {
+      setSecondBusy(false);
     }
   };
 
   const restart = () => {
     setData(null);
     setError("");
+    setReasoning("");
+    setImages([]);
+    setPhotoUrl("");
     setPhase("wizard");
   };
 
   return (
     <div className="app">
-      <div className="brand">
-        <h1>22 Palettes</h1>
-        <span className="kicker">AI Color Analysis</span>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+        <Link to="/" className="brand" style={{ textDecoration: "none" }}>
+          <h1>22 Palettes</h1>
+        </Link>
+        <AccountBar />
       </div>
       <p className="tagline">
-        Upload a few honest photos and discover your palette within the Global
-        Color Analysis™ 22 Palette System.
+        Upload a few honest photos and discover your palette within the Global Color Analysis™ 22 Palette System.
       </p>
 
       {purchased && (
@@ -73,25 +107,36 @@ export default function App() {
         <div className="card loading">
           <div className="spinner" />
           <div className="step-title">Reading your colors…</div>
-          <p className="step-desc" style={{ marginBottom: 0 }}>
-            Assessing undertone, value, chroma, and contrast across your photos.
-          </p>
+          {reasoning ? (
+            <p style={{ fontSize: 14, color: "var(--muted)", textAlign: "left", lineHeight: 1.6, marginTop: 12, whiteSpace: "pre-wrap" }}>
+              {reasoning}
+              <span className="cursor">▍</span>
+            </p>
+          ) : (
+            <p className="step-desc" style={{ marginBottom: 0 }}>
+              Assessing undertone, value, chroma, and contrast across your photos.
+            </p>
+          )}
         </div>
       )}
 
-      {phase === "result" && data && <Result data={data} onRestart={restart} />}
+      {phase === "result" && data && (
+        <Result
+          data={data}
+          onRestart={restart}
+          photoUrl={photoUrl}
+          onSecondOpinion={getSecondOpinion}
+          secondBusy={secondBusy}
+        />
+      )}
 
       {phase === "error" && (
         <div className="card">
           <div className="step-title">We hit a snag</div>
-          <p className="error" style={{ marginTop: 8 }}>
-            {error}
-          </p>
+          <p className="error" style={{ marginTop: 8 }}>{error}</p>
           <div className="row">
             <div className="spacer" />
-            <button className="btn primary" onClick={restart}>
-              Try again
-            </button>
+            <button className="btn primary" onClick={restart}>Try again</button>
           </div>
         </div>
       )}

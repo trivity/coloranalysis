@@ -141,6 +141,22 @@ export const impersonationSessions = pgTable("impersonation_sessions", {
   endedAt: timestamp("ended_at", { withTimezone: true }),
 });
 
+// ─── Saved analyses (customer history + public share links) ───
+export const analyses = pgTable(
+  "analyses",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    shareId: text("share_id").notNull().unique(),
+    result: jsonb("result").notNull(),
+    provider: text("provider"),
+    secondOpinions: jsonb("second_opinions"),
+    isPublic: boolean("is_public").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({ userIdx: index("analyses_user_idx").on(t.userId) })
+);
+
 // ─── AI provider configuration (admin-managed; API keys stored encrypted) ───
 export const aiProviders = pgTable("ai_providers", {
   id: uuid("id").defaultRandom().primaryKey(),

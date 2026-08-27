@@ -65,6 +65,122 @@ export async function runAnalysis(payload) {
   throw err;
 }
 
+// Run the analysis with live streaming of the model's reasoning via onDelta.
+// Returns { result, provider, demo }.
+export async function runAnalysisStream(payload, onDelta) {
+  const images = normalizeImages(payload && payload.images);
+  if (!images.length) {
+    const err = new Error("No images provided.");
+    err.status = 400;
+    throw err;
+  }
+  const gated = process.env.REQUIRE_PURCHASE === "1";
+  const accessToken = payload && typeof payload.accessToken === "string" ? payload.accessToken : "";
+  if (gated) {
+    const { isRedeemable } = await import("../server/checkout.js");
+    if (!(await isRedeemable(accessToken))) {
+      const err = new Error("This scan requires a purchase.");
+      err.status = 402;
+      throw err;
+    }
+  }
+  const cfg = await resolveProvider();
+  if (!cfg) {
+    // No provider: emit a short simulated reasoning, return demo.
+    for (const line of ["Assessing skin undertone… ", "Reading hair level and eye clarity… ", "Weighing contrast and chroma… "]) {
+      onDelta(line);
+      await sleep(280);
+    }
+    return { result: demoResult(), demo: true };
+  }
+  const { runProviderStream, runProvider } = await import("../server/providers.js");
+  const system = buildSystemPrompt();
+  let text = "";
+  try {
+    text = await runProviderStream(cfg.provider, cfg, system, images, onDelta);
+  } catch (e) {
+    const err = new Error(e.message || "Provider streaming error.");
+    err.status = 502;
+    throw err;
+  }
+  let parsed = parseJson(text);
+  let v = parsed ? validateResult(parsed) : { ok: false };
+  if (!v.ok) {
+    // Fall back to a strict non-stream call to get clean JSON.
+    const clean = await runProvider(cfg.provider, cfg, system, images).catch(() => "");
+    parsed = parseJson(clean);
+    v = parsed ? validateResult(parsed) : { ok: false };
+  }
+  if (!v.ok) {
+    const err = new Error("Analysis could not be completed.");
+    err.status = 502;
+    throw err;
+  }
+  if (gated) {
+    const { redeemAccessToken } = await import("../server/checkout.js");
+    await redeemAccessToken(accessToken);
+  }
+  return { result: v.result, provider: cfg.provider, demo: false };
+}
+
+// Second opinion: run every provider that has a key, return each verdict.
+export async function runSecondOpinion(payload) {
+  const images = normalizeImages(payload && payload.images);
+  if (!images.length) {
+    const err = new Error("No images provided.");
+    err.status = 400;
+    throw err;
+  }
+  const providers = await resolveAllProviders();
+  if (!providers.length) return { opinions: [], demo: true };
+  const { runProvider } = await import("../server/providers.js");
+  const system = buildSystemPrompt();
+  const opinions = await Promise.all(
+    providers.slice(0, 3).map(async (cfg) => {
+      try {
+        const text = await runProvider(cfg.provider, cfg, system, images);
+        const parsed = parseJson(text);
+        const v = parsed ? validateResult(parsed) : { ok: false };
+        if (!v.ok) return { provider: cfg.provider, error: "invalid response" };
+        return { provider: cfg.provider, finalPalette: v.result.finalPalette, confidence: v.result.confidence, undertone: v.result.undertone };
+      } catch (e) {
+        return { provider: cfg.provider, error: (e.message || "error").slice(0, 80) };
+      }
+    })
+  );
+  return { opinions };
+}
+
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+// All providers that have a stored key (+ env anthropic fallback).
+async function resolveAllProviders() {
+  const out = [];
+  try {
+    const { getDb } = await import("../server/db/client.js");
+    const { aiProviders } = await import("../server/db/schema.js");
+    const { decrypt } = await import("../server/crypto.js");
+    const rows = await getDb().select().from(aiProviders);
+    for (const r of rows) {
+      if (r.apiKeyEnc) {
+        try {
+          out.push({ provider: r.provider, apiKey: decrypt(r.apiKeyEnc), model: r.model || null });
+        } catch {
+          /* skip undecryptable */
+        }
+      }
+    }
+  } catch {
+    /* DB unavailable */
+  }
+  if (!out.some((p) => p.provider === "anthropic") && process.env.ANTHROPIC_API_KEY) {
+    out.push({ provider: "anthropic", apiKey: process.env.ANTHROPIC_API_KEY, model: process.env.ANALYSIS_MODEL || null });
+  }
+  return out;
+}
+
 // Resolve the provider + decrypted key, or null for demo mode.
 async function resolveProvider() {
   try {

@@ -285,6 +285,15 @@ button.btn.ghost:hover {
     transform: rotate(360deg);
   }
 }
+.cursor {
+  animation: blink 1s step-end infinite;
+  color: var(--accent);
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
 
 /* ─── result ─── */
 .result-hero {

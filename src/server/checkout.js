@@ -64,10 +64,12 @@ export async function verifyCheckout(sessionId) {
   if (!purchase) return { paid };
 
   if (paid && purchase.status === "pending") {
-    await db
-      .update(purchases)
-      .set({ status: "paid", email: session.customer_details?.email || null })
-      .where(eq(purchases.stripeSessionId, session.id));
+    const email = session.customer_details?.email || null;
+    await db.update(purchases).set({ status: "paid", email }).where(eq(purchases.stripeSessionId, session.id));
+    if (email) {
+      const { sendReceiptEmail } = await import("./email.js");
+      sendReceiptEmail(email, { amountCents: purchase.amountCents }).catch(() => {});
+    }
   }
   return { paid, accessToken: paid ? purchase.accessToken : null };
 }

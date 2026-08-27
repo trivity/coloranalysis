@@ -1,5 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { prepareImage } from "../lib/imagePrep.js";
+import { useT } from "../lib/i18n.jsx";
+import CameraCapture from "./CameraCapture.jsx";
 
 // Guided capture steps. First two required, third optional.
 const STEPS = [
@@ -44,7 +46,9 @@ export default function Wizard({ onComplete }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(false);
+  const [showCamera, setShowCamera] = useState(false);
   const inputRef = useRef(null);
+  const { t } = useT();
 
   const current = STEPS[step];
   const currentImage = images[step];
@@ -159,7 +163,25 @@ export default function Wizard({ onComplete }) {
         onChange={onInputChange}
       />
 
+      {!currentImage && (
+        <div style={{ textAlign: "center", margintop: 10 }}>
+          <button className="btn ghost" style={{ marginTop: 12 }} onClick={() => setShowCamera(true)} disabled={busy}>
+            📷 Use camera
+          </button>
+        </div>
+      )}
+
       {error && <div className="error">{error}</div>}
+
+      {showCamera && (
+        <CameraCapture
+          onClose={() => setShowCamera(false)}
+          onCapture={(file) => {
+            setShowCamera(false);
+            handleFile(file);
+          }}
+        />
+      )}
 
       <div className="thumbs">
         {images.map((img, i) => (
@@ -172,7 +194,7 @@ export default function Wizard({ onComplete }) {
       <div className="row">
         {step > 0 && (
           <button className="btn ghost" onClick={back} disabled={busy}>
-            Back
+            {t("wizard.back")}
           </button>
         )}
         <div className="spacer" />
@@ -182,7 +204,7 @@ export default function Wizard({ onComplete }) {
           </button>
         )}
         <button className="btn primary" onClick={next} disabled={busy || !canAdvance}>
-          {isLast ? "Analyze my colors" : "Next"}
+          {isLast ? t("wizard.analyze") : t("wizard.next")}
         </button>
       </div>
 
