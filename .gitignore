@@ -1,0 +1,14 @@
+node_modules
+dist
+.vercel
+
+# local env
+.env
+.env.local
+.env.*.local
+
+# test / tooling artifacts
+.playwright-mcp
+mvp-result.png
+
+.env*
