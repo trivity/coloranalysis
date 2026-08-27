@@ -12,3 +12,6 @@ dist
 mvp-result.png
 
 .env*
+
+# stray screenshots
+*.png
