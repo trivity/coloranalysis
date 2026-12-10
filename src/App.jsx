@@ -14,6 +14,7 @@ export default function App() {
   const [purchased, setPurchased] = useState(false);
   const [reasoning, setReasoning] = useState("");
   const [images, setImages] = useState([]);
+  const [notes, setNotes] = useState("");
   const [photoUrl, setPhotoUrl] = useState("");
   const [secondBusy, setSecondBusy] = useState(false);
   const { t } = useT();
@@ -38,20 +39,21 @@ export default function App() {
     })();
   }, []);
 
-  const runAnalysis = async (imgs) => {
+  const runAnalysis = async (imgs, analysisNotes = "") => {
     setPhase("loading");
     setError("");
     setReasoning("");
     setImages(imgs);
+    setNotes(analysisNotes);
     setPhotoUrl(imgs[0]?.previewUrl || "");
     try {
-      const out = await analyzePhotosStream(imgs, (chunk) => setReasoning((p) => p + chunk));
+      const out = await analyzePhotosStream(imgs, (chunk) => setReasoning((p) => p + chunk), analysisNotes);
       setData(out);
       setPhase("result");
     } catch {
       // Fall back to the non-streaming endpoint.
       try {
-        const out = await analyzePhotos(imgs);
+        const out = await analyzePhotos(imgs, analysisNotes);
         setData(out);
         setPhase("result");
       } catch (e2) {
@@ -65,7 +67,7 @@ export default function App() {
     if (!images.length) return;
     setSecondBusy(true);
     try {
-      const r = await secondOpinion(images);
+      const r = await secondOpinion(images, notes);
       setData((prev) => ({ ...prev, secondOpinions: r.opinions || [] }));
     } catch {
       /* silent */
@@ -79,6 +81,7 @@ export default function App() {
     setError("");
     setReasoning("");
     setImages([]);
+    setNotes("");
     setPhotoUrl("");
     setPhase("wizard");
   };

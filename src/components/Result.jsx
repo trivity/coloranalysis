@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { PALETTES, PALETTE_COLORS, SISTER_PALETTES } from "../data/palettes.js";
+import { gcaColors } from "../data/gcaPalettes.js";
 import { analyses } from "../lib/appClient.js";
 import { generatePdf } from "../lib/pdfReport.js";
 import { useT } from "../lib/i18n.jsx";
-import Drape from "./Drape.jsx";
 import Capsule from "./Capsule.jsx";
+import DrapeBoard from "./DrapeBoard.jsx";
+import FinalWheel from "./FinalWheel.jsx";
 
 export default function Result({ data, onRestart, photoUrl, sharedView, onSecondOpinion, secondBusy }) {
   const { result, demo } = data;
@@ -17,7 +19,6 @@ export default function Result({ data, onRestart, photoUrl, sharedView, onSecond
   const [shareUrl, setShareUrl] = useState(data.shareUrl || "");
   const [copied, setCopied] = useState(false);
 
-  // Auto-save real (non-demo) analyses so they get a share link + appear in history.
   useEffect(() => {
     if (sharedView || demo || shareUrl) return;
     analyses
@@ -36,9 +37,15 @@ export default function Result({ data, onRestart, photoUrl, sharedView, onSecond
         setTimeout(() => setCopied(false), 1800);
       }
     } catch {
-      /* user cancelled */
+      /* cancelled */
     }
   };
+
+  const compareCols = [name, result.runnerUp?.palette, result.top3?.find((x) => x.palette !== name && x.palette !== result.runnerUp?.palette)?.palette]
+    .filter(Boolean)
+    .filter((v, i, a) => a.indexOf(v) === i);
+
+  const metals = result.metalsBest?.length ? result.metalsBest : p.metals ? [p.metals.best] : [];
 
   return (
     <div>
@@ -68,20 +75,14 @@ export default function Result({ data, onRestart, photoUrl, sharedView, onSecond
         <div className="row" style={{ marginTop: 4 }}>
           <button className="btn primary" onClick={() => generatePdf(result, { shareUrl })}>{t("result.pdf")}</button>
           {!sharedView && (
-            <button className="btn ghost" onClick={share} disabled={!shareUrl}>
-              {copied ? "Link copied!" : t("result.share")}
-            </button>
+            <button className="btn ghost" onClick={share} disabled={!shareUrl}>{copied ? "Link copied!" : t("result.share")}</button>
           )}
           {onSecondOpinion && !data.secondOpinions && !demo && (
-            <button className="btn ghost" onClick={onSecondOpinion} disabled={secondBusy}>
-              {secondBusy ? "Consulting…" : t("result.second")}
-            </button>
+            <button className="btn ghost" onClick={onSecondOpinion} disabled={secondBusy}>{secondBusy ? "Consulting…" : t("result.second")}</button>
           )}
           <div className="spacer" />
         </div>
-        {shareUrl && !sharedView && (
-          <p className="notice" style={{ marginTop: 8 }}>Shareable link: <a href={shareUrl}>{shareUrl}</a></p>
-        )}
+        {shareUrl && !sharedView && <p className="notice" style={{ marginTop: 8 }}>Shareable link: <a href={shareUrl}>{shareUrl}</a></p>}
 
         {result.reasoning && (
           <>
@@ -91,11 +92,40 @@ export default function Result({ data, onRestart, photoUrl, sharedView, onSecond
         )}
       </div>
 
+      <FinalWheel photoUrl={photoUrl} paletteName={name} />
+
+      {compareCols.length > 1 && (
+        <DrapeBoard
+          photoUrl={photoUrl}
+          palettes={compareCols}
+          title="Virtual draping — your palette vs the runners-up"
+          caption="Your face masked into an oval and draped in each palette's colors, row by hue family. Look for even, glowing skin and eyes as the focal point."
+        />
+      )}
+
+      {result.path && result.path.length > 0 && (
+        <div className="card">
+          <div className="section-title">How we got here</div>
+          <div style={{ display: "grid", gap: 10 }}>
+            {result.path.map((s, i) => (
+              <div key={i} style={{ borderLeft: "3px solid var(--accent)", paddingLeft: 12 }}>
+                <div style={{ fontSize: 13, fontWeight: 600 }}>{s.step}: {s.comparison} → <span style={{ color: "var(--accent)" }}>{s.winner}</span></div>
+                {s.observations && <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>{s.observations}</div>}
+              </div>
+            ))}
+          </div>
+          {result.runnerUp && (
+            <p className="kv" style={{ marginTop: 14 }}>
+              <span className="k">Runner-up:</span> <strong>{result.runnerUp.palette}</strong> — {result.runnerUp.why}
+            </p>
+          )}
+        </div>
+      )}
+
       {Array.isArray(data.secondOpinions) && data.secondOpinions.length > 0 && (
         <SecondOpinion opinions={data.secondOpinions} primary={name} />
       )}
 
-      <Drape paletteName={name} photoUrl={photoUrl} />
       <Capsule paletteName={name} />
 
       <div className="card">
@@ -108,20 +138,6 @@ export default function Result({ data, onRestart, photoUrl, sharedView, onSecond
         </div>
       </div>
 
-      {result.top3 && result.top3.length > 0 && (
-        <div className="card">
-          <div className="section-title">Top candidates</div>
-          <div className="top3">
-            {result.top3.map((c, i) => (
-              <div key={c.palette + i} className={`cand ${c.palette === name ? "win" : ""}`}>
-                <div className="rank">#{i + 1}</div>
-                <div><div className="name">{c.palette}</div>{c.why && <div className="why">{c.why}</div>}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       <div className="card">
         <div className="section-title">Makeup guidance</div>
         <div className="kv">
@@ -129,11 +145,13 @@ export default function Result({ data, onRestart, photoUrl, sharedView, onSecond
           <div><span className="k">Bronzer / contour:</span>{p.makeup.bronzer}</div>
           <div><span className="k">Mascara / liner:</span>{p.makeup.mascara}</div>
           <div><span className="k">Lip &amp; blush:</span>{p.makeup.lipBlush}</div>
-          <div><span className="k">Avoid:</span>{p.makeup.avoid}</div>
         </div>
         <div className="divider" />
-        <div className="section-title">Metals</div>
-        <p className="kv">Best: <strong>{p.metals.best}</strong>{p.metals.good.length > 0 && <> &nbsp;|&nbsp; Also good: {p.metals.good.join(", ")}</>}</p>
+        <div className="section-title">Best metals</div>
+        <p className="kv"><strong>{metals.join(" · ")}</strong></p>
+        <div className="divider" />
+        <div className="section-title">Colors to avoid near the face</div>
+        <p className="kv">{result.colorsToAvoid || p.makeup.avoid}</p>
         <div className="divider" />
         <div className="section-title">Hair color advice</div>
         <div className="kv">
@@ -141,6 +159,27 @@ export default function Result({ data, onRestart, photoUrl, sharedView, onSecond
           <div><span className="k">Levels:</span>{p.hairAdvice.levels}</div>
           <div><span className="k">Avoid:</span>{p.hairAdvice.avoid}</div>
         </div>
+      </div>
+
+      <div className="card">
+        <div className="section-title">Your 24 colors</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 5 }}>
+          {gcaColors(name).map((c, i) => (
+            <div key={i} title={`slot ${i} · ${c}`} style={{ aspectRatio: "1", borderRadius: 5, background: c, border: "1px solid rgba(0,0,0,.06)" }} />
+          ))}
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="section-title">Confidence</div>
+        <p className="kv"><strong style={{ textTransform: "capitalize" }}>{result.confidence}</strong>
+          {result.confidenceLimited ? ` — ${result.confidenceLimited}` : ""}
+        </p>
+        {result.confidence !== "high" && (
+          <p className="notice" style={{ marginTop: 6 }}>
+            For a definitive read, confirm in person with a trained GCA analyst. Better daylight photos, no makeup, and natural (undyed) hair would raise confidence.
+          </p>
+        )}
       </div>
 
       {sisters.length > 0 && (
@@ -162,7 +201,7 @@ export default function Result({ data, onRestart, photoUrl, sharedView, onSecond
       )}
 
       <p className="notice">
-        Personal color analysis is nuanced. This result is a well-informed starting point — for a definitive read, in-person draping remains the gold standard.
+        Personal color analysis is nuanced. This result is a well-informed starting point — for a definitive read, in-person draping with a trained GCA analyst remains the gold standard.
       </p>
     </div>
   );
@@ -174,9 +213,7 @@ function SecondOpinion({ opinions, primary }) {
   return (
     <div className="card">
       <div className="section-title">Second opinion — {rate}% agreement</div>
-      <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>
-        Independent verdicts from each configured AI provider.
-      </p>
+      <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Independent verdicts from each configured AI provider.</p>
       <div className="top3">
         {opinions.map((o, i) => (
           <div key={i} className={`cand ${o.finalPalette === primary ? "win" : ""}`}>

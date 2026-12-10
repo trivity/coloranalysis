@@ -471,30 +471,8 @@ export const SISTER_PALETTES = {
 };
 
 // ─── Representative swatch color per palette (for chips / UI) ───
-export const PALETTE_COLORS = {
-  "Classic Spring": "#F5A623",
-  "Classic Summer": "#7B8FB2",
-  "Classic Autumn": "#8B5E3C",
-  "Classic Winter": "#2C3E6B",
-  "Classic Light": "#E8D5B7",
-  "Classic Dark": "#3B2F2F",
-  "Classic Vivid": "#E03C71",
-  "Classic Soft": "#A89F91",
-  "Classic Warm": "#D4802B",
-  "Classic Cool": "#5B7F95",
-  "Light Spring": "#F7D794",
-  "Light Summer": "#B8C9DB",
-  "Warm Spring": "#E8913A",
-  "Warm Autumn": "#A0522D",
-  "Cool Summer": "#6B8FA3",
-  "Cool Winter": "#4A6FA5",
-  "Dark Autumn": "#5C3A1E",
-  "Dark Winter": "#1E2D4A",
-  "Vivid Spring": "#FF6B35",
-  "Vivid Winter": "#8B1A8F",
-  "Soft Summer": "#9CAAB8",
-  "Soft Autumn": "#A89078",
-};
+// Sourced from the authoritative GCA workbook colors (signature slot).
+export { GCA_REPRESENTATIVE as PALETTE_COLORS } from "./gcaPalettes.js";
 
 // ─── Hair level scale (1 = black -> 10 = lightest blonde/white) ───
 export const HAIR_LEVELS = [

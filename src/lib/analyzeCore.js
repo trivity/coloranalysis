@@ -6,7 +6,13 @@ import { buildSystemPrompt } from "./buildSystemPrompt.js";
 import { validateResult } from "./analysisSchema.js";
 import { PALETTES } from "../data/palettes.js";
 
-const MAX_IMAGES = 3;
+const MAX_IMAGES = 8;
+
+function systemWithNotes(notes) {
+  const base = buildSystemPrompt();
+  const n = typeof notes === "string" ? notes.trim() : "";
+  return n ? `${base}\n\n## CLIENT-PROVIDED NOTES (use as evidence; dyed hair / contacts lower confidence)\n${n}` : base;
+}
 
 export async function runAnalysis(payload) {
   const images = normalizeImages(payload && payload.images);
@@ -33,7 +39,7 @@ export async function runAnalysis(payload) {
   if (!cfg) return { result: demoResult(), demo: true };
 
   const { runProvider } = await import("../server/providers.js");
-  const system = buildSystemPrompt();
+  const system = systemWithNotes(payload.notes);
 
   let lastError = "";
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -94,7 +100,7 @@ export async function runAnalysisStream(payload, onDelta) {
     return { result: demoResult(), demo: true };
   }
   const { runProviderStream, runProvider } = await import("../server/providers.js");
-  const system = buildSystemPrompt();
+  const system = systemWithNotes(payload.notes);
   let text = "";
   try {
     text = await runProviderStream(cfg.provider, cfg, system, images, onDelta);
@@ -134,7 +140,7 @@ export async function runSecondOpinion(payload) {
   const providers = await resolveAllProviders();
   if (!providers.length) return { opinions: [], demo: true };
   const { runProvider } = await import("../server/providers.js");
-  const system = buildSystemPrompt();
+  const system = systemWithNotes(payload.notes);
   const opinions = await Promise.all(
     providers.slice(0, 3).map(async (cfg) => {
       try {
@@ -223,27 +229,35 @@ function parseJson(text) {
 }
 
 function demoResult() {
-  const name = "Soft Autumn";
-  const p = PALETTES[name];
+  const name = "Classic Soft";
   return {
     characteristics: {
-      skin: "Light-to-medium, luminous, slightly golden with possible freckles",
-      hair: "Medium warm brown, level ~6, matte with soft copper tones",
-      eyes: "Soft hazel-green, gentle clarity, webbing pattern",
-      contrast: "Low to medium — features sit close in value",
+      skin: "Medium, clear but textured; absorbs light rather than reflecting it clearly",
+      hair: "Mid-tone neutral brown with both ashy and gold strands; gold at the sun-exposed front",
+      eyes: "Soft, summer webbing and an Aztec sun; not a high-contrast border",
+      contrast: "Medium contrast between skin, hair and eyes",
     },
-    undertone: p.undertone,
+    undertone: "Neutral",
     value: "Medium",
-    chroma: p.chroma,
-    contrast: p.contrast,
+    chroma: "Soft",
+    contrast: "Medium",
+    path: [
+      { step: "Undertone", comparison: "Cool vs Warm vs Neutral", winner: "Neutral", observations: "Warm beat cool, but neutral evened out redness and lines and gave the most even glow" },
+      { step: "Neutral classics", comparison: "Light / Dark / Vivid / Soft", winner: "Classic Soft", observations: "Light washed out, Vivid was too bright for the textured skin, Dark cast shadows; Soft gave harmony" },
+      { step: "Final", comparison: "Classic Soft vs Soft Summer vs Soft Autumn", winner: "Classic Soft", observations: "Soft Summer too light/cool, Soft Autumn too dark/warm; Classic Soft (gray, not black) sat best" },
+    ],
     top3: [
-      { palette: "Soft Autumn", why: "Muted warmth with low contrast and matte finish" },
-      { palette: "Soft Summer", why: "Also soft and low-contrast, but leans cooler" },
-      { palette: "Warm Autumn", why: "Shares warmth but is more saturated than observed" },
+      { palette: "Classic Soft", why: "Muted, medium, neutral — most harmony with textured medium skin" },
+      { palette: "Soft Autumn", why: "Close, but a touch too dark and warm" },
+      { palette: "Soft Summer", why: "Close, but too light and cool" },
     ],
     finalPalette: name,
+    runnerUp: { palette: "Soft Autumn", why: "Shares the softness but added too much depth and warmth" },
+    metalsBest: ["Dark Gold", "Soft Silver"],
+    colorsToAvoid: "Very bright/vivid colors and pure black near the face",
     confidence: "medium",
+    confidenceLimited: "DEMO RESULT — no AI provider configured; configure a provider key in the admin Settings to analyze real photos.",
     reasoning:
-      "DEMO RESULT (no AI provider configured). Configure a provider + API key in the admin Settings to run a real analysis of your photos.",
+      "DEMO RESULT (no AI provider configured). This sample follows the GCA tree to Classic Soft. Configure a provider + API key in the admin Settings to run a real analysis of your photos.",
   };
 }

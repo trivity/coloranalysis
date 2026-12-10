@@ -32,25 +32,25 @@ async function postJson(url, payload) {
   return data;
 }
 
-export async function analyzePhotos(preparedImages) {
-  const data = await postJson("/api/analyze", buildPayload(preparedImages));
+export async function analyzePhotos(preparedImages, notes) {
+  const data = await postJson("/api/analyze", buildPayload(preparedImages, { notes }));
   if (!data || !data.result) throw new Error("Unexpected response from the analysis service.");
   return data;
 }
 
-export async function secondOpinion(preparedImages) {
-  return postJson("/api/analyze", buildPayload(preparedImages, { mode: "second-opinion" }));
+export async function secondOpinion(preparedImages, notes) {
+  return postJson("/api/analyze", buildPayload(preparedImages, { mode: "second-opinion", notes }));
 }
 
 // Streaming analysis via SSE. Calls onReasoning(textChunk) as the model thinks;
 // resolves with { result, demo, provider }.
-export async function analyzePhotosStream(preparedImages, onReasoning) {
+export async function analyzePhotosStream(preparedImages, onReasoning, notes) {
   let resp;
   try {
     resp = await fetch("/api/analyze-stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(buildPayload(preparedImages)),
+      body: JSON.stringify(buildPayload(preparedImages, { notes })),
     });
   } catch {
     throw new Error("Could not reach the analysis service.");

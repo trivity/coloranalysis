@@ -30,14 +30,26 @@ export default function CameraCapture({ onCapture, onClose }) {
       const v = videoRef.current, c = sampleRef.current;
       if (v && c && v.videoWidth) {
         const ctx = c.getContext("2d");
-        ctx.drawImage(v, 0, 0, c.width, c.height);
-        const { data } = ctx.getImageData(0, 0, c.width, c.height);
-        let sum = 0;
-        for (let i = 0; i < data.length; i += 4) sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-        const avg = sum / (data.length / 4);
+        const w = c.width, h = c.height;
+        ctx.drawImage(v, 0, 0, w, h);
+        const { data } = ctx.getImageData(0, 0, w, h);
+        const lum = (i) => 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        let sum = 0, edge = 0;
+        for (let yy = 0; yy < h; yy++) {
+          for (let xx = 0; xx < w; xx++) {
+            const i = (yy * w + xx) * 4;
+            const l = lum(i);
+            sum += l;
+            if (xx < w - 1) edge += Math.abs(l - lum(i + 4));
+            if (yy < h - 1) edge += Math.abs(l - lum(i + w * 4));
+          }
+        }
+        const avg = sum / (w * h);
+        const sharp = edge / (w * h); // ~<5 blurry, >8 crisp
         if (avg < 55) setHint({ level: "bad", text: "Too dark — face a window or add light" });
         else if (avg > 205) setHint({ level: "bad", text: "Too bright / blown out — soften the light" });
-        else setHint({ level: "good", text: "Lighting looks good — hold still and capture" });
+        else if (sharp < 5) setHint({ level: "bad", text: "Looks soft — clean the lens and hold steady" });
+        else setHint({ level: "good", text: "Lighting & focus look good — hold still and capture" });
       }
       raf = requestAnimationFrame(loop);
     }
