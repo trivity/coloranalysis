@@ -3,9 +3,13 @@
 import crypto from "node:crypto";
 
 function key() {
-  const hex = process.env.SETTINGS_SECRET || "";
-  if (hex.length < 64) throw new Error("SETTINGS_SECRET must be set (64 hex chars).");
-  return Buffer.from(hex.slice(0, 64), "hex");
+  // Strip whitespace / stray chars (e.g. a CR from Windows env values) so the
+  // key is always exactly 32 bytes.
+  const hex = (process.env.SETTINGS_SECRET || "").replace(/[^0-9a-fA-F]/g, "");
+  if (hex.length < 64) throw new Error("SETTINGS_SECRET must be 64 hex chars (32 bytes).");
+  const buf = Buffer.from(hex.slice(0, 64), "hex");
+  if (buf.length !== 32) throw new Error("SETTINGS_SECRET did not decode to 32 bytes.");
+  return buf;
 }
 
 export function encrypt(plain) {
