@@ -1,16 +1,14 @@
 // Builds the analysis system prompt from the official Global Color Analysis
 // (GCA) 22-Palette method. Mirrors GCA-Color-Analysis-Claude-Instructions.pdf.
 import { PALETTES, PALETTE_NAMES } from "../data/palettes.js";
-import { GCA_PALETTES } from "../data/gcaPalettes.js";
 
 function paletteReference() {
+  // Axis summary only — the exact colors live in the UI; the model judges the
+  // face, so the hex dump is unnecessary (and bloats the prompt).
   return PALETTE_NAMES.map((name) => {
     const p = PALETTES[name];
-    const colors = (GCA_PALETTES[name] || []).join(" ");
-    return `### ${name} (${p.category})
-- Undertone: ${p.undertone} | Value: ${p.value} | Chroma: ${p.chroma} | Contrast: ${p.contrast}
-- 24 colors (slot 0-23): ${colors}`;
-  }).join("\n\n");
+    return `- ${name} (${p.category}): ${p.undertone}, ${p.value}, ${p.chroma}, ${p.contrast} contrast`;
+  }).join("\n");
 }
 
 export function buildSystemPrompt() {
@@ -66,7 +64,7 @@ For each comparison, state the winner and the 2-4 specific observations that dec
 ## 4. METALS
 After the palette result, judge five metals as a frame around the face — Rose Gold, Bright Gold, Dark Gold, Bright Silver, Soft Silver — by the same criteria. Recommend the best one or two.
 
-## PALETTE REFERENCE (24 colors each; slot order clockwise from top: 0-2 teals/greens, 3-4 yellows, 5-10 oranges/corals/reds/pinks, 11-14 berries/purples, 15 white, 16-19 neutrals/browns, 20 navy, 21-23 blues/aquas)
+## PALETTE REFERENCE (the 22 GCA palettes and their axes)
 ${paletteReference()}
 
 ## OUTPUT FORMAT (STRICT)

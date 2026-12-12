@@ -44,7 +44,7 @@ async function anthropic(apiKey, model, system, images) {
     })),
     { type: "text", text: ANALYZE_INSTRUCTION },
   ];
-  const resp = await client.messages.create({ model, max_tokens: 1500, system, messages: [{ role: "user", content }] });
+  const resp = await client.messages.create({ model, max_tokens: 3000, system, messages: [{ role: "user", content }] });
   return resp.content.filter((b) => b.type === "text").map((b) => b.text).join("");
 }
 
@@ -61,7 +61,7 @@ async function openaiCompatible(url, apiKey, model, system, images) {
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model,
-      max_tokens: 1500,
+      max_tokens: 3000,
       messages: [
         { role: "system", content: system },
         { role: "user", content },
@@ -97,7 +97,7 @@ async function anthropicStream(apiKey, model, system, images, onDelta) {
     { type: "text", text: STREAM_INSTRUCTION },
   ];
   let full = "";
-  const stream = await client.messages.create({ model, max_tokens: 1500, system, messages: [{ role: "user", content }], stream: true });
+  const stream = await client.messages.create({ model, max_tokens: 3000, system, messages: [{ role: "user", content }], stream: true });
   for await (const event of stream) {
     if (event.type === "content_block_delta" && event.delta?.type === "text_delta") {
       full += event.delta.text;
@@ -115,7 +115,7 @@ async function openaiStream(url, apiKey, model, system, images, onDelta) {
   const resp = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model, max_tokens: 1500, stream: true, messages: [{ role: "system", content: system }, { role: "user", content }] }),
+    body: JSON.stringify({ model, max_tokens: 3000, stream: true, messages: [{ role: "system", content: system }, { role: "user", content }] }),
   });
   if (!resp.ok || !resp.body) {
     const text = await resp.text().catch(() => "");
